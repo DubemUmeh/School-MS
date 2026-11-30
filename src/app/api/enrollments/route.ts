@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: user ? 403 : 401 });
-  const enrollments = await prisma.enrollment.findMany({ include: { student: true, schoolClass: true, session: true }, orderBy: [{ session: { startDate: "desc" }, student: { lastName: "asc" } }] });
+  const enrollments = await prisma.enrollment.findMany({ include: { student: true, schoolClass: true, session: true }, orderBy: [{ session: { startDate: "desc" } }, { student: { lastName: "asc" } }] });
   return NextResponse.json({ enrollments });
 }
 
