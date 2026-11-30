@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import jwt from "jsonwebtoken";
 import { prisma } from "@/lib/prisma";
 import { PrintButton } from "@/components/print-button";
+import Image from "next/image";
 
 export default async function PortalResults() {
   const token = (await cookies()).get("student_portal")?.value;
@@ -58,7 +59,7 @@ export default async function PortalResults() {
         return <article key={report.id} className="report-sheet mb-7 rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-xl sm:p-8">
           <header className="flex items-center justify-between gap-4 border-b-2 border-zinc-900 pb-4">
             <div className="flex min-w-0 items-center gap-4">
-              {school?.logoUrl ? <img src={school.logoUrl} alt="School logo" className="h-16 w-16 object-contain" /> : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-xs font-bold text-zinc-500">LOGO</div>}
+              {school?.logoUrl ? <Image src={school.logoUrl} alt="School logo" width={64} height={64} unoptimized className="h-16 w-16 object-contain" /> : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-xs font-bold text-zinc-500">LOGO</div>}
               <div><h2 className="text-xl font-bold uppercase tracking-wide">{school?.schoolName ?? "School Name"}</h2><p className="mt-1 text-xs text-zinc-600">{school?.address ?? ""}</p><p className="text-xs text-zinc-600">{[school?.phone, school?.email].filter(Boolean).join(" · ")}</p></div>
             </div>
             <div className="text-right"><p className="text-sm font-semibold uppercase">{school?.reportTitle ?? "Termly Academic Report"}</p><p className="mt-1 text-xs text-zinc-600">{report.term.number.toLowerCase()} term</p></div>
@@ -85,12 +86,12 @@ export default async function PortalResults() {
             <p><span className="font-semibold">Subjects offered:</span> {report.subjects.length}</p>
           </section>
           <section className="mt-4 grid gap-4 text-xs sm:grid-cols-2">
-            <div><p className="font-bold uppercase">Class teacher's comment</p><p className="mt-2 min-h-12 border-b border-zinc-300 pb-2">{report.teacherComment ?? " "}</p></div>
-            <div><p className="font-bold uppercase">Headteacher's comment</p><p className="mt-2 min-h-12 border-b border-zinc-300 pb-2">{report.principalComment ?? " "}</p></div>
+            <div><p className="font-bold uppercase">Class teacher&apos;s comment</p><p className="mt-2 min-h-12 border-b border-zinc-300 pb-2">{report.teacherComment ?? " "}</p></div>
+            <div><p className="font-bold uppercase">Headteacher&apos;s comment</p><p className="mt-2 min-h-12 border-b border-zinc-300 pb-2">{report.principalComment ?? " "}</p></div>
           </section>
           <section className="mt-8 grid grid-cols-2 gap-12 text-xs">
-            <div className="border-t border-zinc-700 pt-2">Class teacher's signature</div>
-            <div className="border-t border-zinc-700 pt-2">Headteacher's signature</div>
+            <div className="border-t border-zinc-700 pt-2">Class teacher&apos;s signature</div>
+            <div className="border-t border-zinc-700 pt-2">Headteacher&apos;s signature</div>
           </section>
           <p className="mt-5 text-center text-[10px] text-zinc-500">This report card was issued electronically by {school?.schoolName ?? "the school"}.</p>
         </article>;
