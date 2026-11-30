@@ -12,7 +12,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const current = await tx.schoolClass.findUnique({ where: { id } });
       if (!current) throw new Error("Class not found.");
       if (Array.isArray(body.subjectIds)) {
-        const subjectIds = [...new Set(body.subjectIds.filter((value: unknown): value is string => typeof value === "string"))];
+        const rawSubjectIds = body.subjectIds as unknown[];
+        const subjectIds: string[] = [...new Set<string>(rawSubjectIds.filter((value): value is string => typeof value === "string"))];
         await tx.classSubject.deleteMany({ where: { classId: id, subjectId: { notIn: subjectIds } } });
         for (const subjectId of subjectIds) await tx.classSubject.upsert({
           where: { classId_subjectId: { classId: id, subjectId } },
