@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user || (user.role !== "ADMIN" && user.role !== "MANAGEMENT")) return NextResponse.json({ error: "Administrator or management access required." }, { status: user ? 403 : 401 });
-  const teachers = await prisma.teacher.findMany({ include: { user: true, assignments: { include: { classSubject: { include: { schoolClass: true, subject: true } }, term: { include: { session: true } } } } }, orderBy: { user: { name: "asc" } } });
+  const teachers = await prisma.teacher.findMany({ include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } }, assignments: { include: { classSubject: { include: { schoolClass: true, subject: true } }, term: { include: { session: true } } } } }, orderBy: { user: { name: "asc" } } });
   return NextResponse.json({ teachers });
 }
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const passwordHash = await bcrypt.hash(password, 12);
     const teacher = await prisma.$transaction(async (tx) => {
       const createdUser = await tx.user.create({ data: { name, email, passwordHash, role: "TEACHER" } });
-      const createdTeacher = await tx.teacher.create({ data: { staffNumber, userId: createdUser.id }, include: { user: true } });
+      const createdTeacher = await tx.teacher.create({ data: { staffNumber, userId: createdUser.id }, include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } } });
       await tx.auditLog.create({ data: { userId: user.id, action: "CREATE_TEACHER", entity: "Teacher", entityId: createdTeacher.id } });
       return createdTeacher;
     });
