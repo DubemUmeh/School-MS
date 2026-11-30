@@ -18,8 +18,8 @@ enum TermNumber {
   THIRD
 }
 enum AssessmentType {
-  ASSIGNMENT
-  CLASS_TEST
+  FIRST_TEST
+  SECOND_TEST
   EXAMINATION
 }
 enum ScoreSheetStatus {
@@ -45,7 +45,6 @@ enum Grade {
   B
   C
   D
-  E
   F
 }
 enum Gender {
@@ -89,12 +88,13 @@ model AcademicSession {
 }
 
 model Term {
-  id          String     @id @default(cuid())
-  sessionId   String
-  number      TermNumber
-  session     AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  assignments TeacherAssignment[]
-  reports     StudentReport[]
+  id              String     @id @default(cuid())
+  sessionId       String
+  number          TermNumber
+  resumptionDate  DateTime?
+  session         AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  assignments     TeacherAssignment[]
+  reports         StudentReport[]
 
   @@unique([sessionId, number])
 }
@@ -138,8 +138,8 @@ model Enrollment {
   classId   String
   sessionId String
 
-  student     Student        @relation(fields: [studentId], references: [id])
-  schoolClass SchoolClass    @relation(fields: [classId], references: [id])
+  student     Student         @relation(fields: [studentId], references: [id])
+  schoolClass SchoolClass     @relation(fields: [classId], references: [id])
   session     AcademicSession @relation(fields: [sessionId], references: [id])
   scores      Score[]
   reports     StudentReport[]
@@ -202,6 +202,7 @@ model Assessment {
   scores      Score[]
 
   @@unique([resultSheetId, position])
+  @@unique([resultSheetId, type])
   @@unique([id, resultSheetId])
 }
 
@@ -251,6 +252,9 @@ model SubjectResult {
   id          String @id @default(cuid())
   reportId    String
   subjectId   String
+  firstTest   Decimal @db.Decimal(6, 2)
+  secondTest  Decimal @db.Decimal(6, 2)
+  examination Decimal @db.Decimal(6, 2)
   totalScore  Decimal @db.Decimal(6, 2)
   maxScore    Decimal @db.Decimal(6, 2)
   percentage  Decimal @db.Decimal(6, 2)
@@ -286,6 +290,19 @@ model StudentAccess {
   lastLoginAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model SchoolProfile {
+  id              String   @id @default("default")
+  schoolName      String   @default("School Name")
+  reportTitle     String   @default("Termly Academic Report")
+  logoUrl         String?
+  address         String?
+  phone           String?
+  email           String?
+  headteacherName String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model AuditLog {
