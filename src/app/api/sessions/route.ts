@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     ];
     if (terms.some((term) => !term.date || Number.isNaN(new Date(term.date).getTime()))) return NextResponse.json({ error: "A resumption date is required for each of the three terms." }, { status: 400 });
     const session = await prisma.$transaction(async (tx) => {
-      await tx.academicSession.updateMany({ where: { isActive: true }, data: { isActive: false } });
+      if (body.isActive !== false) await tx.academicSession.updateMany({ where: { isActive: true }, data: { isActive: false } });
       const created = await tx.academicSession.create({
         data: { name, startDate, endDate, isActive: body.isActive !== false, terms: { create: terms.map((term) => ({ number: term.number, resumptionDate: new Date(term.date) })) } },
         include: { terms: true },
