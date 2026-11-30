@@ -42,7 +42,7 @@ export default async function ReviewStudentReportPage({ params }: { params: Prom
       description="Inspect every subject score, total, grade, remarks and report comments before taking action."
       action={<a href="/approvals" className="rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:bg-white/[.06]">Back to review queue</a>}
     />
-    <Panel title="Student and term details" description={"Report version " + report.version}}>
+    <Panel title="Student and term details" description={"Report version " + report.version}>
       <div className="grid gap-3 text-xs sm:grid-cols-3">
         <p><span className="text-zinc-500">Student:</span> {report.enrollment.student.lastName}, {report.enrollment.student.firstName} {report.enrollment.student.middleName ?? ""}</p>
         <p><span className="text-zinc-500">Admission number:</span> {report.enrollment.student.admissionNo}</p>
