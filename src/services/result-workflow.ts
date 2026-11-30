@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ApprovalAction, AssessmentType, Prisma, ReportStatus, ScoreSheetStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ASSESSMENT_COMPONENTS, calculateGrade } from "@/lib/grading";
@@ -48,86 +49,151 @@ export async function generateClassReports(input: { classId: string; termId: str
     const schoolClass = await tx.schoolClass.findUnique({ where: { id: input.classId }, include: { subjects: { include: { subject: true } } } });
     if (!term || !schoolClass) throw new Error("Selected class or term does not exist.");
     if (!schoolClass.subjects.length) throw new Error("Add subjects to this class before generating reports.");
+
     const sheets = await tx.resultSheet.findMany({
       where: { status: ScoreSheetStatus.SUBMITTED, assignment: { termId: term.id, classSubject: { classId: schoolClass.id } } },
       include: { assignment: { include: { classSubject: { include: { subject: true } } } }, assessments: true, scores: { include: { assessment: true } } },
     });
     if (sheets.length !== schoolClass.subjects.length) throw new Error("Every subject offered by this class must have a submitted result sheet.");
+
     const sheetsBySubject = new Map(sheets.map((sheet) => [sheet.assignment.classSubject.subjectId, sheet]));
-    for (const item of schoolClass.subjects) {
-      const sheet = sheetsBySubject.get(item.subjectId);
-      if (!sheet) throw new Error("A submitted result sheet is missing for " + item.subject.name + ".");
+    const scoresBySubject = new Map<string, Map<string, Map<AssessmentType, number>>>();
+    for (const classSubject of schoolClass.subjects) {
+      const sheet = sheetsBySubject.get(classSubject.subjectId);
+      if (!sheet) throw new Error("A submitted result sheet is missing for " + classSubject.subject.name + ".");
       if (sheet.assessments.length !== 3 || ASSESSMENT_COMPONENTS.some((component) => !sheet.assessments.some((assessment) => assessment.type === component.type && Number(assessment.maxScore) === component.maxScore))) {
-        throw new Error("Assessment configuration is invalid for " + item.subject.name + ".");
+        throw new Error("Assessment configuration is invalid for " + classSubject.subject.name + ".");
       }
+      const studentScores = new Map<string, Map<AssessmentType, number>>();
+      for (const score of sheet.scores) {
+        let components = studentScores.get(score.enrollmentId);
+        if (!components) {
+          components = new Map<AssessmentType, number>();
+          studentScores.set(score.enrollmentId, components);
+        }
+        components.set(score.assessment.type, Number(score.score));
+      }
+      scoresBySubject.set(classSubject.subjectId, studentScores);
     }
+
     const enrollments = await tx.enrollment.findMany({
       where: { classId: schoolClass.id, sessionId: term.sessionId, student: { isActive: true } },
       include: { student: true },
     });
     if (!enrollments.length) throw new Error("There are no active students enrolled in this class.");
-    const calculated: Array<{ enrollmentId: string; totalScore: number; average: number; subjectRows: Array<{ subjectId: string; firstTest: number; secondTest: number; examination: number; total: number; grade: ReturnType<typeof calculateGrade> }> }> = [];
+
+    const previousReports = await tx.studentReport.findMany({
+      where: { termId: term.id, enrollmentId: { in: enrollments.map((item) => item.id) } },
+      orderBy: { version: "desc" },
+      select: { id: true, enrollmentId: true, version: true, status: true },
+    });
+    const previousByEnrollment = new Map<string, (typeof previousReports)[number]>();
+    for (const previous of previousReports) {
+      if (!previousByEnrollment.has(previous.enrollmentId)) previousByEnrollment.set(previous.enrollmentId, previous);
+    }
+    if ([...previousByEnrollment.values()].some((report) => report.status === ReportStatus.PUBLISHED)) {
+      throw new Error("A published result already exists for this class and term. Published reports cannot be regenerated.");
+    }
+
+    const calculated: Array<{
+      enrollmentId: string;
+      totalScore: number;
+      average: number;
+      subjectRows: Array<{
+        subjectId: string;
+        firstTest: number;
+        secondTest: number;
+        examination: number;
+        total: number;
+        grade: ReturnType<typeof calculateGrade>;
+      }>;
+    }> = [];
+
     for (const enrollment of enrollments) {
       const subjectRows = schoolClass.subjects.map((classSubject) => {
-        const sheet = sheetsBySubject.get(classSubject.subjectId)!;
-        const studentScores = sheet.scores.filter((score) => score.enrollmentId === enrollment.id);
-        const read = (type: AssessmentType) => {
-          const row = studentScores.find((score) => score.assessment.type === type);
-          if (!row) throw new Error("Missing score for " + enrollment.student.admissionNo + " in " + classSubject.subject.name + ".");
-          return Number(row.score);
-        };
-        const firstTest = read(AssessmentType.FIRST_TEST);
-        const secondTest = read(AssessmentType.SECOND_TEST);
-        const examination = read(AssessmentType.EXAMINATION);
-        const total = firstTest + secondTest + examination;
+        const components = scoresBySubject.get(classSubject.subjectId)?.get(enrollment.id);
+        const firstTest = components?.get(AssessmentType.FIRST_TEST);
+        const secondTest = components?.get(AssessmentType.SECOND_TEST);
+        const examination = components?.get(AssessmentType.EXAMINATION);
+        if (firstTest === undefined || secondTest === undefined || examination === undefined) {
+          throw new Error("Missing assessment score for " + enrollment.student.admissionNo + " in " + classSubject.subject.name + ".");
+        }
         if (firstTest > 20 || secondTest > 20 || examination > 60) throw new Error("A score exceeds its configured maximum.");
+        const total = firstTest + secondTest + examination;
         return { subjectId: classSubject.subjectId, firstTest, secondTest, examination, total, grade: calculateGrade(total) };
       });
       const totalScore = subjectRows.reduce((sum, row) => sum + row.total, 0);
       calculated.push({ enrollmentId: enrollment.id, totalScore, average: totalScore / subjectRows.length, subjectRows });
     }
+
     calculated.sort((a, b) => b.average - a.average);
-    const reports: Array<{ id: string; enrollmentId: string; average: number; position: number }> = [];
+    const reportRecords: Array<{ id: string; enrollmentId: string; version: number; totalScore: number; average: number; position: number }> = [];
     let currentPosition = 0;
     let lastAverage: number | null = null;
     for (let index = 0; index < calculated.length; index++) {
       const item = calculated[index];
       if (lastAverage === null || Math.abs(item.average - lastAverage) > 0.0001) currentPosition = index + 1;
       lastAverage = item.average;
-      const previous = await tx.studentReport.findFirst({
-        where: { enrollmentId: item.enrollmentId, termId: term.id },
-        orderBy: { version: "desc" },
+      const previous = previousByEnrollment.get(item.enrollmentId);
+      reportRecords.push({
+        id: randomUUID(),
+        enrollmentId: item.enrollmentId,
+        version: (previous?.version ?? 0) + 1,
+        totalScore: item.totalScore,
+        average: item.average,
+        position: currentPosition,
       });
-      if (previous?.status === ReportStatus.PUBLISHED) throw new Error("A published result already exists for this class and term. Contact an administrator to correct it.");
-      const report = await tx.studentReport.create({
-        data: {
-          enrollmentId: item.enrollmentId,
-          termId: term.id,
-          version: (previous?.version ?? 0) + 1,
-          status: ReportStatus.READY_FOR_REVIEW,
-          totalScore: new Prisma.Decimal(item.totalScore.toFixed(2)),
-          average: new Prisma.Decimal(item.average.toFixed(2)),
-          position: currentPosition,
-          subjects: {
-            create: item.subjectRows.map((row) => ({
-              subjectId: row.subjectId,
-              firstTest: new Prisma.Decimal(row.firstTest.toFixed(2)),
-              secondTest: new Prisma.Decimal(row.secondTest.toFixed(2)),
-              examination: new Prisma.Decimal(row.examination.toFixed(2)),
-              totalScore: new Prisma.Decimal(row.total.toFixed(2)),
-              maxScore: new Prisma.Decimal(100),
-              percentage: new Prisma.Decimal(row.total.toFixed(2)),
-              grade: row.grade.grade,
-              remark: row.grade.remark,
-            })),
-          },
-        },
-      });
-      reports.push({ id: report.id, enrollmentId: item.enrollmentId, average: item.average, position: currentPosition });
     }
-    await tx.auditLog.create({ data: { userId: input.actorId, action: "GENERATE_CLASS_REPORTS", entity: "SchoolClass", entityId: schoolClass.id, details: { termId: term.id, reportCount: reports.length } } });
-    return reports;
-  }, { timeout: 20000 });
+
+    const reportRows = reportRecords.map((report) => ({
+      id: report.id,
+      enrollmentId: report.enrollmentId,
+      termId: term.id,
+      version: report.version,
+      status: ReportStatus.READY_FOR_REVIEW,
+      totalScore: new Prisma.Decimal(report.totalScore.toFixed(2)),
+      average: new Prisma.Decimal(report.average.toFixed(2)),
+      position: report.position,
+    }));
+    for (let index = 0; index < reportRows.length; index += 1000) {
+      await tx.studentReport.createMany({ data: reportRows.slice(index, index + 1000) });
+    }
+
+    const subjectResultRows = reportRecords.flatMap((report, index) =>
+      calculated[index].subjectRows.map((row) => ({
+        id: randomUUID(),
+        reportId: report.id,
+        subjectId: row.subjectId,
+        firstTest: new Prisma.Decimal(row.firstTest.toFixed(2)),
+        secondTest: new Prisma.Decimal(row.secondTest.toFixed(2)),
+        examination: new Prisma.Decimal(row.examination.toFixed(2)),
+        totalScore: new Prisma.Decimal(row.total.toFixed(2)),
+        maxScore: new Prisma.Decimal(100),
+        percentage: new Prisma.Decimal(row.total.toFixed(2)),
+        grade: row.grade.grade,
+        remark: row.grade.remark,
+      })),
+    );
+    for (let index = 0; index < subjectResultRows.length; index += 1000) {
+      await tx.subjectResult.createMany({ data: subjectResultRows.slice(index, index + 1000) });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        userId: input.actorId,
+        action: "GENERATE_CLASS_REPORTS",
+        entity: "SchoolClass",
+        entityId: schoolClass.id,
+        details: { termId: term.id, reportCount: reportRecords.length, subjectResultCount: subjectResultRows.length },
+      },
+    });
+    return reportRecords.map((report) => ({
+      id: report.id,
+      enrollmentId: report.enrollmentId,
+      average: report.average,
+      position: report.position,
+    }));
+  }, { maxWait: 10000, timeout: 120000 });
 }
 
 export async function reviewStudentReport(input: { reportId: string; reviewerId: string; action: "APPROVED" | "RETURNED" | "REJECTED"; comment?: string }) {
