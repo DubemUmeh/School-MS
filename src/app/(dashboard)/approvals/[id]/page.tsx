@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { PageHeading, Panel, StatusPill } from "@/components/ui";
@@ -40,7 +41,7 @@ export default async function ReviewStudentReportPage({ params }: { params: Prom
     <PageHeading
       title="Individual report review"
       description="Inspect every subject score, total, grade, remarks and report comments before taking action."
-      action={<a href="/approvals" className="rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:bg-white/[.06]">Back to review queue</a>}
+      action={<Link href="/approvals" className="rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:bg-white/[.06]">Back to review queue</Link>}
     />
     <Panel title="Student and term details" description={"Report version " + report.version}>
       <div className="grid gap-3 text-xs sm:grid-cols-3">
