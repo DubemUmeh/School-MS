@@ -52,12 +52,12 @@ export function AdminForms({ section }: { section: string }) {
       if (!response.ok) throw new Error(data.error ?? "Unable to save this record.");
       setMessage(data.temporaryPin ? "Created. Issue this one-time student portal PIN securely: " + data.temporaryPin : "Saved successfully.");
       form.reset();
-      const [classData, subjectData, sessionData, teacherData] = await Promise.all([
+      const [classData, subjectData, sessionData, teacherData, studentData] = await Promise.all([
         fetch("/api/classes").then((r) => r.json()), fetch("/api/subjects").then((r) => r.json()),
-        fetch("/api/sessions").then((r) => r.json()), fetch("/api/teachers").then((r) => r.json()),
+        fetch("/api/sessions").then((r) => r.json()), fetch("/api/teachers").then((r) => r.json()), fetch("/api/students").then((r) => r.json()),
       ]);
       setClasses(classData.classes ?? []); setSubjects(subjectData.subjects ?? []);
-      setSessions(sessionData.sessions ?? []); setTeachers(teacherData.teachers ?? []); setStudents(arguments[4]?.students ?? []);
+      setSessions(sessionData.sessions ?? []); setTeachers(teacherData.teachers ?? []); setStudents(studentData.students ?? []);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to save this record.");
     } finally {
