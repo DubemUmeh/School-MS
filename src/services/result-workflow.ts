@@ -12,7 +12,7 @@ export async function submitResultSheet(sheetId: string, teacherUserId: string) 
     if (!sheet) throw new Error("Result sheet not found.");
     const actor = await tx.user.findUnique({ where: { id: teacherUserId }, select: { role: true } });
     if (!actor || (actor.role !== "ADMIN" && sheet.assignment.teacher.userId !== teacherUserId)) throw new Error("You are not assigned to this result sheet.");
-    if (![ScoreSheetStatus.DRAFT, ScoreSheetStatus.RETURNED].includes(sheet.status)) throw new Error("This result sheet cannot be submitted in its current state.");
+    if (sheet.status !== ScoreSheetStatus.DRAFT && sheet.status !== ScoreSheetStatus.RETURNED) throw new Error("This result sheet cannot be submitted in its current state.");
     if (sheet.assessments.length !== 3) throw new Error("A result sheet must contain exactly three assessment components.");
     for (const component of ASSESSMENT_COMPONENTS) {
       const assessment = sheet.assessments.find((item) => item.type === component.type);
