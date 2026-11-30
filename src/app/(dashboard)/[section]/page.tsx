@@ -109,7 +109,16 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
       take: 150, orderBy: { updatedAt: "desc" },
       include: { assignment: { include: { classSubject: { include: { schoolClass: true, subject: true } }, teacher: { include: { user: true } }, term: { include: { session: true } } } },
     });
-    const sheets = rows.map((s) => ({ id: s.id, status: s.status, title: s.assignment.classSubject.schoolClass.name + " · " + s.assignment.classSubject.subject.name + " · " + s.assignment.term.session.name + " " + s.assignment.term.number.toLowerCase() }));
+    const returnedReports = await prisma.studentReport.findMany({
+      where: { status: "RETURNED", enrollment: { classId: { in: [...new Set(rows.map((row) => row.assignment.classSubject.classId))] } } },
+      select: { termId: true, enrollment: { select: { classId: true } } },
+    });
+    const returnedKeys = new Set(returnedReports.map((report) => report.termId + ":" + report.enrollment.classId));
+    const sheets = rows.map((s) => ({
+      id: s.id,
+      status: s.status === "SUBMITTED" && returnedKeys.has(s.assignment.termId + ":" + s.assignment.classSubject.classId) ? "RETURNED" : s.status,
+      title: s.assignment.classSubject.schoolClass.name + " · " + s.assignment.classSubject.subject.name + " · " + s.assignment.term.session.name + " " + s.assignment.term.number.toLowerCase(),
+    }));
     return <><PageHeading title="Score entry" description="Enter and submit the three fixed assessment components for each assigned subject." /><Panel title="Result sheets" description={rows.length + " sheets available"}>{rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-zinc-500"><tr><th className="pb-3">Class / subject</th><th className="pb-3">Teacher</th><th className="pb-3">Session / term</th><th className="pb-3">Status</th></tr></thead><tbody>{rows.map((s) => <tr key={s.id} className="border-t border-white/[.06]"><td className="py-3">{s.assignment.classSubject.schoolClass.name} · {s.assignment.classSubject.subject.name}</td><td className="py-3 text-zinc-400">{s.assignment.teacher.user.name}</td><td className="py-3 text-zinc-400">{s.assignment.term.session.name} · {s.assignment.term.number.toLowerCase()}</td><td className="py-3"><StatusPill status={s.status} /></td></tr>)}</tbody></table></div> : <EmptyState title="No result sheets assigned" description="An administrator must assign a teacher to a class subject and term." />}</Panel><ScoreEntry sheets={sheets} /></>;
   }
 
