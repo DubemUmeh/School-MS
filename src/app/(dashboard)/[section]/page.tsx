@@ -5,6 +5,8 @@ import { PageHeading, StatCard, Panel, StatusPill, EmptyState } from "@/componen
 import { AdminForms } from "@/components/admin-forms";
 import { ScoreEntry } from "@/components/score-entry";
 import { GenerateReports, ReviewActions, PublishAction } from "@/components/report-actions";
+import { StudentPinAction } from "@/components/student-pin-action";
+import { ReportCommentEditor } from "@/components/report-comment-editor";
 import { GraduationCap, Users, Layers3, FileCheck2, ClipboardList, BookOpen, CalendarDays, CheckCircle2, RotateCcw, FileText } from "lucide-react";
 
 type Role = "ADMIN" | "TEACHER" | "MANAGEMENT";
@@ -15,7 +17,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
     students: ["ADMIN", "TEACHER", "MANAGEMENT"], classes: ["ADMIN", "TEACHER", "MANAGEMENT"],
     subjects: ["ADMIN", "TEACHER", "MANAGEMENT"], teachers: ["ADMIN", "MANAGEMENT"],
     sessions: ["ADMIN", "MANAGEMENT"], scores: ["ADMIN", "TEACHER"],
-    approvals: ["ADMIN", "MANAGEMENT"], results: ["ADMIN", "TEACHER", "MANAGEMENT"],
+    approvals: ["ADMIN", "MANAGEMENT", "TEACHER"], results: ["ADMIN", "TEACHER", "MANAGEMENT"],
     settings: ["ADMIN"],
   };
   if (!allowed[section]) notFound();
@@ -74,7 +76,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   if (section === "students") {
     const rows = await prisma.student.findMany({ where: { isActive: true }, take: 200, orderBy: { lastName: "asc" }, include: { enrollments: { where: { session: { isActive: true } }, include: { schoolClass: true, session: true } }, portalAccess: true } });
     return <><PageHeading title="Students" description="Student records, current session enrolments and parent portal access." />{user.role === "ADMIN" && <AdminForms section="students" />}<Panel title="Student directory" description={rows.length + " active records"}>
-      {rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead className="text-zinc-500"><tr><th className="pb-3">Admission no.</th><th className="pb-3">Student</th><th className="pb-3">Class</th><th className="pb-3">Session</th><th className="pb-3">Portal</th></tr></thead><tbody>{rows.map((s) => <tr key={s.id} className="border-t border-white/[.06]"><td className="py-3 text-zinc-400">{s.admissionNo}</td><td className="py-3">{s.lastName}, {s.firstName} {s.middleName ?? ""}</td><td className="py-3 text-zinc-400">{s.enrollments[0]?.schoolClass.name ?? "Not enrolled"}</td><td className="py-3 text-zinc-400">{s.enrollments[0]?.session.name ?? "—"}</td><td className="py-3">{s.portalAccess?.isActive ? "Enabled" : "Disabled"}</td></tr>)}</tbody></table></div> : <EmptyState title="No students found" description="Register students and create their academic session enrolments." />}
+      {rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead className="text-zinc-500"><tr><th className="pb-3">Admission no.</th><th className="pb-3">Student</th><th className="pb-3">Class</th><th className="pb-3">Session</th><th className="pb-3">Portal</th>{user.role === "ADMIN" && <th className="pb-3">Access PIN</th>}</tr></thead><tbody>{rows.map((s) => <tr key={s.id} className="border-t border-white/[.06]"><td className="py-3 text-zinc-400">{s.admissionNo}</td><td className="py-3">{s.lastName}, {s.firstName} {s.middleName ?? ""}</td><td className="py-3 text-zinc-400">{s.enrollments[0]?.schoolClass.name ?? "Not enrolled"}</td><td className="py-3 text-zinc-400">{s.enrollments[0]?.session.name ?? "—"}</td><td className="py-3">{s.portalAccess?.isActive ? "Enabled" : "Disabled"}</td>{user.role === "ADMIN" && <td className="py-3"><StudentPinAction studentId={s.id} /></td>}</tr>)}</tbody></table></div> : <EmptyState title="No students found" description="Register students and create their academic session enrolments." />}
     </Panel></>;
   }
 
@@ -112,8 +114,12 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   }
 
   if (section === "approvals") {
-    const rows = await prisma.studentReport.findMany({ where: { status: { in: ["READY_FOR_REVIEW", "RETURNED"] } }, take: 150, orderBy: { updatedAt: "asc" }, include: { enrollment: { include: { student: true, schoolClass: true } }, term: { include: { session: true } }, _count: { select: { subjects: true } } } });
-    return <><PageHeading title="Result approvals" description="Management reviews each student's complete report card individually before publication." /><Panel title="Approval queue" description={rows.length + " reports require attention"}>{rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-xs"><thead className="text-zinc-500"><tr><th className="pb-3">Student</th><th className="pb-3">Class</th><th className="pb-3">Session / term</th><th className="pb-3">Subjects</th><th className="pb-3">Average</th><th className="pb-3">Status</th><th className="pb-3">Decision</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id} className="border-t border-white/[.06] align-top"><td className="py-3">{r.enrollment.student.lastName}, {r.enrollment.student.firstName}</td><td className="py-3 text-zinc-400">{r.enrollment.schoolClass.name}</td><td className="py-3 text-zinc-400">{r.term.session.name} · {r.term.number.toLowerCase()}</td><td className="py-3">{r._count.subjects}</td><td className="py-3">{Number(r.average).toFixed(1)}%</td><td className="py-3"><StatusPill status={r.status} /></td><td className="py-3"><ReviewActions reportId={r.id} /></td></tr>)}</tbody></table></div> : <EmptyState title="Nothing awaiting review" description="Reports appear here once all required subject score sheets have been submitted and generated." />}</Panel></>;
+    const [candidateRows, teacherAssignments] = await Promise.all([
+      prisma.studentReport.findMany({ where: { status: { in: ["READY_FOR_REVIEW", "RETURNED"] } }, take: 150, orderBy: { updatedAt: "asc" }, include: { enrollment: { include: { student: true, schoolClass: true } }, term: { include: { session: true } }, _count: { select: { subjects: true } } } }),
+      user.role === "TEACHER" ? prisma.teacherAssignment.findMany({ where: { teacher: { userId: user.id } }, select: { termId: true, classSubject: { select: { classId: true } } } }) : Promise.resolve([]),
+    ]);
+    const rows = user.role === "TEACHER" ? candidateRows.filter((report) => teacherAssignments.some((assignment) => assignment.termId === report.termId && assignment.classSubject.classId === report.enrollment.classId)) : candidateRows;
+    return <><PageHeading title="Result approvals" description="Management reviews each student's complete report card individually before publication." /><Panel title="Approval queue" description={rows.length + " reports require attention"}>{rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-xs"><thead className="text-zinc-500"><tr><th className="pb-3">Student</th><th className="pb-3">Class</th><th className="pb-3">Session / term</th><th className="pb-3">Subjects</th><th className="pb-3">Average</th><th className="pb-3">Status</th><th className="pb-3">Comments / decision</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id} className="border-t border-white/[.06] align-top"><td className="py-3">{r.enrollment.student.lastName}, {r.enrollment.student.firstName}</td><td className="py-3 text-zinc-400">{r.enrollment.schoolClass.name}</td><td className="py-3 text-zinc-400">{r.term.session.name} · {r.term.number.toLowerCase()}</td><td className="py-3">{r._count.subjects}</td><td className="py-3">{Number(r.average).toFixed(1)}%</td><td className="py-3"><StatusPill status={r.status} /></td><td className="py-3"><div className="space-y-3"><ReportCommentEditor reportId={r.id} role={user.role} initialTeacherComment={r.teacherComment} initialPrincipalComment={r.principalComment} />{user.role !== "TEACHER" && <ReviewActions reportId={r.id} />}</div></td></tr>)}</tbody></table></div> : <EmptyState title="Nothing awaiting review" description="Reports appear here once all required subject score sheets have been submitted and generated." />}</Panel></>;
   }
 
   if (section === "results") {
