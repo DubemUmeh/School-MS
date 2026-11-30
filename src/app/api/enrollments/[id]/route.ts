@@ -9,6 +9,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await request.json();
     if (typeof body.classId !== "string") return NextResponse.json({ error: "A destination class is required." }, { status: 400 });
+    const [scores, reports] = await Promise.all([
+      prisma.score.count({ where: { enrollmentId: id } }),
+      prisma.studentReport.count({ where: { enrollmentId: id } }),
+    ]);
+    if (scores || reports) return NextResponse.json({ error: "This enrolment has academic records. Keep its class history unchanged and create a new session enrolment instead." }, { status: 409 });
     const enrollment = await prisma.enrollment.update({ where: { id }, data: { classId: body.classId }, include: { student: true, schoolClass: true, session: true } });
     await prisma.auditLog.create({ data: { userId: user.id, action: "MOVE_STUDENT_ENROLLMENT", entity: "Enrollment", entityId: id, details: { classId: body.classId } } });
     return NextResponse.json({ success: true, enrollment });
