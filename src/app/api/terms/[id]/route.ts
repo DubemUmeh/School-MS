@@ -9,6 +9,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await request.json();
     if (typeof body.resumptionDate !== "string" || Number.isNaN(new Date(body.resumptionDate).getTime())) return NextResponse.json({ error: "A valid resumption date is required." }, { status: 400 });
+    const published = await prisma.studentReport.count({ where: { termId: id, status: "PUBLISHED" } });
+    if (published) return NextResponse.json({ error: "This term already has published reports. Its resumption date is locked to preserve report history." }, { status: 409 });
     const term = await prisma.term.update({ where: { id }, data: { resumptionDate: new Date(body.resumptionDate) } });
     await prisma.auditLog.create({ data: { userId: user.id, action: "UPDATE_TERM_RESUMPTION_DATE", entity: "Term", entityId: id } });
     return NextResponse.json({ success: true, term });
