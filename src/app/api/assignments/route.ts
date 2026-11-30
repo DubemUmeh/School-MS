@@ -10,7 +10,7 @@ export async function GET() {
   const where = user.role === "TEACHER" ? { teacher: { userId: user.id } } : {};
   const assignments = await prisma.teacherAssignment.findMany({
     where,
-    include: { teacher: { include: { user: true } }, classSubject: { include: { schoolClass: true, subject: true } }, term: { include: { session: true } }, resultSheet: { include: { assessments: true } } },
+    include: { teacher: { include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } } }, classSubject: { include: { schoolClass: true, subject: true } }, term: { include: { session: true } }, resultSheet: { include: { assessments: true } } },
     orderBy: [{ term: { session: { startDate: "desc" } } }, { classSubject: { schoolClass: { level: "asc" } } }],
   });
   return NextResponse.json({ assignments });
