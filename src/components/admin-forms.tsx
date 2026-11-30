@@ -36,6 +36,7 @@ export function AdminForms({ section }: { section: string }) {
       setSubjects(subjectData.subjects ?? []);
       setSessions(sessionData.sessions ?? []);
       setTeachers(teacherData.teachers ?? []);
+      setStudents(studentData.students ?? []);
     }).catch(() => setMessage("Unable to load the academic options."));
     return () => { active = false; };
   }, []);
