@@ -1,109 +1,43 @@
-# 🚀 School Control: Revolutionize Your School Management 🏫
+# School Results Management
 
-A comprehensive school management application built with **Next.js**, **Prisma**, and **Tailwind CSS**, designed to connect admins, teachers, parents, and students. 
+A single-school academic results platform built with Next.js 15, PostgreSQL and Prisma.
 
-## ✨ Features
+## Scope
 
-- 👩‍🏫 **Admin Dashboard**: Manage staff, parents, and students with full editing capabilities.
-- 📅 **Personalized Schedule Calendars**: Students and teachers receive real-time schedule calendars based on the school timetable.
-- 📊 **Attendance Analytics**: Teachers can take attendance and access real-time analytics on attendance rates.
-- 👪 **Parent Portal**: Parents can conveniently view the schedules of all their children.
-- 📢 **School-Wide Communication**: Share important announcements and events school-wide to keep everyone in the loop.
-- 📱 **PWA Support**: Install the app on any device for quick and easy access.
-   
+- Administrator: academic sessions, terms, classes, subjects, students, teachers and assignments.
+- Teachers: assessment configuration, continuous assessment and examination score entry.
+- Management: individual student report review, return and approval.
+- Parents: admission number and PIN access to published report cards.
+- Results: fixed grading scale, class-level competition ranking and versioned reports.
 
-## 💻 Technologies Used
+## Architecture
 
-| Technology     | Description                                                              |
-| :------------- | :----------------------------------------------------------------------- |
-| Next.js        | React framework for building performant web applications                 |
-| TypeScript     | Superset of JavaScript for enhanced type safety                        |
-| Tailwind CSS   | Utility-first CSS framework for rapid UI development                   |
-| Prisma         | Modern database toolkit & ORM                                          |
-| JSON Web Tokens| For Authentication                                                       |
-| Nodemailer         | For email Services like sending confirmation mails                       |
-| Framer Motion  | Used for Animations and transistions                                      |
-| React Hook Form| Used for forms and handling them easily                     |
-| Zod         | For schema validation                                  |
-| Zustland  | For state management                                    |
+The application is a modular monolith. Business rules belong in server-side services; UI components must not calculate or authorize results. PostgreSQL is the source of truth.
 
-## 🛠️ Installation
+## Environment
 
-Follow these steps to set up the project locally:
+Configure:
 
-1.  **Clone the repository**:
-    ```bash
-    git clone https://github.com/U22099/School-Management-System.git
-    ```
+- `DATABASE_URL`: PostgreSQL connection string.
+- `JWT_SECRET`: long random secret used to sign staff and parent portal sessions.
 
-2.  **Navigate to the project directory**:
-    ```bash
-    cd School-Management-System
-    ```
+Install dependencies and generate the Prisma client:
 
-3.  **Install dependencies**:
-    ```bash
-    npm install
-    ```
+```bash
+npm install
+npx prisma generate
+npx prisma db push
+npm run dev
+```
 
-4.  **Set up your .env file**:
-    -   Create a `.env` file in the root directory.
-    -   Add the following environment variables:
-    ```
-    DATABASE_URL=your_database_url
-    JWT_SECRET=your_jwt_secret
-    NEXT_PUBLIC_BASE_URL=http://localhost:3000 # or your production URL
-    EMAIL=your_email
-    EMAIL_PASSWORD=your_email_password
-    ```
+Create the first ADMIN user using a one-time secure seed script. Do not expose public administrator registration.
 
-5.  **Run Prisma migrations**:
-    ```bash
-    npx prisma migrate dev
-    ```
+## Result lifecycle
 
-6.  **Start the development server**:
-    ```bash
-    npm run dev
-    ```
+Score sheets: DRAFT → SUBMITTED → LOCKED (or RETURNED for correction).
 
-## 🚀 Usage
+Student reports: DRAFT → READY_FOR_REVIEW → APPROVED → PUBLISHED. A returned report must be corrected and resubmitted. Published reports are the only reports visible in the parent portal.
 
-1.  **Access the application**:
-    -   Open your browser and navigate to `http://localhost:3000`.
+## Important production work
 
-2.  **Register a new school**:
-    -   Click on "Create new school" to register your school.
-    
-3.  **Login**:
-    -   Log in with the credentials you provided during registration.
-    
-4.  **Explore the dashboard**:
-    -   Admins can manage school data.
-    -   Teachers can take attendance and view schedules.
-    -   Parents can view their children's schedules.
-    -   Students can view their schedules and announcements.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these guidelines:
-
--   🌟 Fork the repository.
--   🌿 Create a new branch for your feature or bug fix.
--   ✅ Commit your changes with clear, concise messages.
--   🚀 Push your branch to GitHub.
--   🎁 Submit a pull request.
-
-## 🙌 Credits/Acknowledgments
-
-This project utilizes a starter UI pack from a YouTube tutorial by [Lama Dev](https://youtu.be/myYIGLFxZas). The initial UI structure was based on the starter repository available here: [Next.js Dashboard UI Starter](https://github.com/safak/next-dashboard-ui/tree/starter). We extend our sincere gratitude for providing a solid foundation to build upon.
-
-## 📄 License
-
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
-
-## 🧑‍Author
-
-- **Daniel(U22099)** - [X](https://x.com/dan_22099) - [GitHub](https://github.com/U22099)
-
-[![Readme was generated by Dokugen](https://img.shields.io/badge/Readme%20was%20generated%20by-Dokugen-brightgreen)](https://www.npmjs.com/package/dokugen)
+Before production, implement and test the full CRUD and score-entry actions, transactional report generation, class ranking recalculation, report correction/versioning, PIN reset and rate limiting. Confirm the school's official fixed grading thresholds before using the grading module.

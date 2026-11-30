@@ -4,216 +4,301 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("VERCEL_DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
 
-model User {
-  id               String          @id
-  name             String
-  email            String          @unique
-  password         String          @default("")
-  role             Role
-  schoolId         String
-  resetToken       String?
-  resetTokenExpiry DateTime?
-  tempPassword     String?
-  Parent           Parent?
-  RefreshTokens    RefreshTokens[]
-  Staff            Staff?
-  Student          Student?
-  school           School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model RefreshTokens {
-  id         String   @id @default(uuid())
-  userId     String
-  tokenHash  String   @unique
-  deviceInfo String   @default("")
-  ipAddress  String   @default("")
-  createdAt  DateTime @default(now())
-  expiresOn  DateTime
-  lastUsed   DateTime
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model Staff {
-  id              String   @id
-  name            String
-  image           String   @default("")
-  email           String   @unique
-  oracleNo        String
-  registrationNo  String
-  designation     String
-  post            String
-  payrollNo       String
-  level           String
-  yearOfService   Int
-  teaching        Boolean
-  address         String
-  phoneNo         String
-  yearOfExit      Int
-  schoolId        String
-  admin           Boolean  @default(false)
-  classesTeaching String[] @default([])
-  subjectsTaught  String[] @default([])
-  User            User     @relation(fields: [id], references: [id], onDelete: Cascade)
-  school          School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model Parent {
-  id       String    @id
-  email    String    @unique
-  name     String
-  phoneNo  String
-  address  String
-  schoolId String
-  User     User      @relation(fields: [id], references: [id], onDelete: Cascade)
-  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  Student  Student[]
-}
-
-model Student {
-  id             String       @id
-  name           String
-  image          String       @default("")
-  email          String       @unique
-  parentId       String
-  parentNo       String
-  parentName     String
-  registrationNo String
-  admissionNo    String
-  birthdate      String
-  gender         Gender
-  DOA            String
-  class          String
-  address        String
-  schoolId       String
-  Attendance     Attendance[]
-  User           User         @relation(fields: [id], references: [id], onDelete: Cascade)
-  parent         Parent       @relation(fields: [parentId], references: [id])
-  school         School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model School {
-  id                  String         @id @default(uuid())
-  name                String
-  address             String
-  primaryColor        String         @default("")
-  primaryColorLight   String         @default("")
-  secondaryColor      String         @default("")
-  secondaryColorLight String         @default("")
-  accentColor1        String         @default("")
-  accentColor1Light   String         @default("")
-  accentColor2        String         @default("")
-  accentColor2Light   String         @default("")
-  accentColor3        String         @default("")
-  accentColor3Light   String         @default("")
-  logo                String
-  missionStatement    String         @default("")
-  visionStatement     String         @default("")
-  principal           String
-  vicePrincipal       String
-  slogan              String
-  type                SchoolType
-  startHour           String
-  closeHour           String
-  timetableHtml       String
-  admins              String[]
-  announcements       Announcement[]
-  attendances         Attendance[]
-  classes             Class[]
-  events              Event[]
-  parents             Parent[]
-  staffs              Staff[]
-  students            Student[]
-  subjects            Subject[]
-  timetables          Timetable[]
-  users               User[]
-}
-
-model Subject {
-  id       String   @id @default(uuid())
-  name     String
-  teachers String[] @default([])
-  schoolId String
-  school   School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model Class {
-  id           String       @id @default(uuid())
-  name         String
-  totalStudent Int          @default(0)
-  classTeacher String
-  schoolId     String
-  Attendance   Attendance[]
-  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model Timetable {
-  id         String @id @default(uuid())
-  day        String
-  startTime  String
-  endTime    String
-  class      String
-  subject    String
-  period     Int
-  periodSpan Int
-  schoolId   String
-  school     School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model Attendance {
-  id        String         @id @default(uuid())
-  date      DateTime
-  schoolId  String
-  studentId String
-  classId   String
-  status    AttendanceType
-  class     Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
-  school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  student   Student        @relation(fields: [studentId], references: [id])
-}
-
-model Event {
-  id          String   @id @default(uuid())
-  title       String
-  description String
-  date        DateTime
-  startTime   String
-  endTime     String
-  schoolId    String
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-model Announcement {
-  id          String   @id @default(uuid())
-  title       String
-  description String
-  date        DateTime
-  schoolId    String
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-}
-
-enum Role {
+enum UserRole {
   ADMIN
   TEACHER
-  STUDENT
-  PARENT
-  NONTEACHING
+  MANAGEMENT
 }
-
-enum SchoolType {
-  PRIMARY
-  JUNIOR
-  SENIOR
+enum TermNumber {
+  FIRST
+  SECOND
+  THIRD
 }
-
+enum AssessmentType {
+  ASSIGNMENT
+  CLASS_TEST
+  EXAMINATION
+}
+enum ScoreSheetStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  LOCKED
+}
+enum ReportStatus {
+  DRAFT
+  READY_FOR_REVIEW
+  RETURNED
+  APPROVED
+  PUBLISHED
+}
+enum ApprovalAction {
+  APPROVED
+  REJECTED
+  RETURNED
+}
+enum Grade {
+  A
+  B
+  C
+  D
+  E
+  F
+}
 enum Gender {
   MALE
   FEMALE
+  OTHER
 }
 
-enum AttendanceType {
-  PRESENT
-  ABSENT
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  isActive     Boolean  @default(true)
+  teacher      Teacher?
+  auditLogs    AuditLog[]
+  approvals    ResultApproval[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Teacher {
+  id          String @id @default(cuid())
+  staffNumber String @unique
+  userId      String @unique
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments TeacherAssignment[]
+  createdAt   DateTime @default(now())
+}
+
+model AcademicSession {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(false)
+  terms       Term[]
+  enrollments Enrollment[]
+  createdAt   DateTime @default(now())
+}
+
+model Term {
+  id          String     @id @default(cuid())
+  sessionId   String
+  number      TermNumber
+  session     AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  assignments TeacherAssignment[]
+  reports     StudentReport[]
+
+  @@unique([sessionId, number])
+}
+
+model SchoolClass {
+  id          String @id @default(cuid())
+  name        String @unique
+  level       Int
+  enrollments Enrollment[]
+  subjects    ClassSubject[]
+}
+
+model Subject {
+  id      String @id @default(cuid())
+  name    String @unique
+  code    String @unique
+  classes ClassSubject[]
+  results SubjectResult[]
+}
+
+model Student {
+  id          String   @id @default(cuid())
+  admissionNo String   @unique
+  firstName   String
+  middleName  String?
+  lastName    String
+  gender      Gender?
+  dateOfBirth DateTime?
+  isActive    Boolean  @default(true)
+  enrollments Enrollment[]
+  portalAccess StudentAccess?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([lastName, firstName])
+}
+
+model Enrollment {
+  id        String @id @default(cuid())
+  studentId String
+  classId   String
+  sessionId String
+
+  student     Student        @relation(fields: [studentId], references: [id])
+  schoolClass SchoolClass    @relation(fields: [classId], references: [id])
+  session     AcademicSession @relation(fields: [sessionId], references: [id])
+  scores      Score[]
+  reports     StudentReport[]
+  createdAt   DateTime @default(now())
+
+  @@unique([studentId, sessionId])
+  @@index([classId, sessionId])
+}
+
+model ClassSubject {
+  id        String @id @default(cuid())
+  classId   String
+  subjectId String
+
+  schoolClass SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  assignments TeacherAssignment[]
+
+  @@unique([classId, subjectId])
+}
+
+model TeacherAssignment {
+  id             String @id @default(cuid())
+  teacherId      String
+  classSubjectId String
+  termId         String
+
+  teacher      Teacher      @relation(fields: [teacherId], references: [id])
+  classSubject ClassSubject @relation(fields: [classSubjectId], references: [id])
+  term         Term         @relation(fields: [termId], references: [id])
+  resultSheet  ResultSheet?
+
+  @@unique([classSubjectId, termId])
+  @@index([teacherId, termId])
+}
+
+model ResultSheet {
+  id           String @id @default(cuid())
+  assignmentId String @unique
+  status       ScoreSheetStatus @default(DRAFT)
+  submittedAt  DateTime?
+  lockedAt     DateTime?
+
+  assignment  TeacherAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assessments Assessment[]
+  scores      Score[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Assessment {
+  id            String @id @default(cuid())
+  resultSheetId String
+  name          String
+  type          AssessmentType
+  maxScore      Decimal @db.Decimal(6, 2)
+  position      Int
+
+  resultSheet ResultSheet @relation(fields: [resultSheetId], references: [id], onDelete: Cascade)
+  scores      Score[]
+
+  @@unique([resultSheetId, position])
+  @@unique([id, resultSheetId])
+}
+
+model Score {
+  id            String @id @default(cuid())
+  resultSheetId String
+  assessmentId  String
+  enrollmentId  String
+  score         Decimal @db.Decimal(6, 2)
+
+  resultSheet ResultSheet @relation(fields: [resultSheetId], references: [id], onDelete: Cascade)
+  assessment  Assessment @relation(fields: [assessmentId, resultSheetId], references: [id, resultSheetId])
+  enrollment  Enrollment @relation(fields: [enrollmentId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([assessmentId, enrollmentId])
+  @@index([enrollmentId])
+}
+
+model StudentReport {
+  id               String @id @default(cuid())
+  enrollmentId     String
+  termId           String
+  version          Int @default(1)
+  status           ReportStatus @default(DRAFT)
+  totalScore       Decimal @default(0) @db.Decimal(10, 2)
+  average          Decimal @default(0) @db.Decimal(6, 2)
+  position         Int?
+  teacherComment   String?
+  principalComment String?
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
+  term       Term       @relation(fields: [termId], references: [id])
+  subjects   SubjectResult[]
+  approvals  ResultApproval[]
+  approvedAt DateTime?
+  publishedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([enrollmentId, termId, version])
+  @@index([termId, status])
+}
+
+model SubjectResult {
+  id          String @id @default(cuid())
+  reportId    String
+  subjectId   String
+  totalScore  Decimal @db.Decimal(6, 2)
+  maxScore    Decimal @db.Decimal(6, 2)
+  percentage  Decimal @db.Decimal(6, 2)
+  grade       Grade
+  remark      String?
+
+  report  StudentReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  subject Subject       @relation(fields: [subjectId], references: [id])
+
+  @@unique([reportId, subjectId])
+}
+
+model ResultApproval {
+  id         String @id @default(cuid())
+  reportId   String
+  reviewerId String
+  action     ApprovalAction
+  comment    String?
+
+  report   StudentReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  reviewer User          @relation(fields: [reviewerId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([reportId, createdAt])
+}
+
+model StudentAccess {
+  id          String @id @default(cuid())
+  studentId   String @unique
+  pinHash     String
+  isActive    Boolean @default(true)
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lastLoginAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String
+  details   Json?
+
+  user      User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
 }
