@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     const updated = await prisma.$transaction(async (tx) => {
       if (Object.keys(userData).length) await tx.user.update({ where: { id: teacher.userId }, data: userData });
-      const profile = await tx.teacher.update({ where: { id }, data: typeof body.staffNumber === "string" ? { staffNumber: body.staffNumber.trim() } : {}, include: { user: true } });
+      const profile = await tx.teacher.update({ where: { id }, data: typeof body.staffNumber === "string" ? { staffNumber: body.staffNumber.trim() } : {}, include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } } });
       await tx.auditLog.create({ data: { userId: user.id, action: "UPDATE_TEACHER", entity: "Teacher", entityId: id } });
       return profile;
     });
