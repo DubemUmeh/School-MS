@@ -14,7 +14,7 @@ export default async function PortalResults() {
 
   const [student, school] = await Promise.all([
     prisma.student.findUnique({
-      where: { id: payload.studentId },
+      where: { id: payload.studentId, isActive: true },
       include: {
         enrollments: {
           include: {
