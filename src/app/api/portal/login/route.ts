@@ -13,8 +13,8 @@ export async function POST(request: Request) {
   );
   try {
     const { admissionNo, pin } = await request.json();
-    if (typeof admissionNo !== "string" || typeof pin !== "string" || !admissionNo || !pin) {
-      return NextResponse.json({ error: "Admission number and PIN are required." }, { status: 400 });
+    if (typeof admissionNo !== "string" || typeof pin !== "string" || !admissionNo.trim() || !/^\d{6}$/.test(pin)) {
+      return NextResponse.json({ error: "Enter a valid admission number and six-digit PIN." }, { status: 400 });
     }
     const access = await prisma.studentAccess.findFirst({
       where: { isActive: true, student: { admissionNo: admissionNo.trim(), isActive: true } },
