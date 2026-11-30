@@ -91,8 +91,12 @@ export async function generateClassReports(input: { classId: string; termId: str
     for (const previous of previousReports) {
       if (!previousByEnrollment.has(previous.enrollmentId)) previousByEnrollment.set(previous.enrollmentId, previous);
     }
-    if ([...previousByEnrollment.values()].some((report) => report.status === ReportStatus.PUBLISHED)) {
+    const latestReports = [...previousByEnrollment.values()];
+    if (latestReports.some((report) => report.status === ReportStatus.PUBLISHED)) {
       throw new Error("A published result already exists for this class and term. Published reports cannot be regenerated.");
+    }
+    if (latestReports.length && !latestReports.some((report) => report.status === ReportStatus.RETURNED)) {
+      throw new Error("A class report pack can only be regenerated after management has returned at least one student report for correction.");
     }
 
     const calculated: Array<{
@@ -142,6 +146,14 @@ export async function generateClassReports(input: { classId: string; termId: str
         totalScore: item.totalScore,
         average: item.average,
         position: currentPosition,
+      });
+    }
+
+    const previousReportIds = latestReports.map((report) => report.id);
+    if (previousReportIds.length) {
+      await tx.studentReport.updateMany({
+        where: { id: { in: previousReportIds } },
+        data: { status: ReportStatus.SUPERSEDED },
       });
     }
 
