@@ -9,7 +9,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const body = await request.json();
     if (typeof body.teacherId !== "string") return NextResponse.json({ error: "Select a teacher to assign." }, { status: 400 });
-    const assignment = await prisma.teacherAssignment.update({ where: { id }, data: { teacherId: body.teacherId }, include: { teacher: { include: { user: true } }, classSubject: { include: { schoolClass: true, subject: true } }, term: true } });
+    const assignment = await prisma.teacherAssignment.update({ where: { id }, data: { teacherId: body.teacherId }, include: { teacher: { include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } } }, classSubject: { include: { schoolClass: true, subject: true } }, term: true } });
     await prisma.auditLog.create({ data: { userId: user.id, action: "REASSIGN_TEACHER", entity: "TeacherAssignment", entityId: id } });
     return NextResponse.json({ success: true, assignment });
   } catch (error) {
