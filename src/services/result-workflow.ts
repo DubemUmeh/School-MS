@@ -2,12 +2,6 @@ import { ApprovalAction, AssessmentType, Prisma, ReportStatus, ScoreSheetStatus 
 import { prisma } from "@/lib/prisma";
 import { ASSESSMENT_COMPONENTS, calculateGrade } from "@/lib/grading";
 
-const expectedMax: Record<AssessmentType, number> = {
-  FIRST_TEST: 20,
-  SECOND_TEST: 20,
-  EXAMINATION: 60,
-};
-
 export async function submitResultSheet(sheetId: string, teacherUserId: string) {
   return prisma.$transaction(async (tx) => {
     const sheet = await tx.resultSheet.findUnique({
@@ -15,7 +9,8 @@ export async function submitResultSheet(sheetId: string, teacherUserId: string) 
       include: { assignment: { include: { teacher: true, classSubject: { include: { schoolClass: true } }, term: true } }, assessments: true },
     });
     if (!sheet) throw new Error("Result sheet not found.");
-    if (sheet.assignment.teacher.userId !== teacherUserId) throw new Error("You are not assigned to this result sheet.");
+    const actor = await tx.user.findUnique({ where: { id: teacherUserId }, select: { role: true } });
+    if (!actor || (actor.role !== "ADMIN" && sheet.assignment.teacher.userId !== teacherUserId)) throw new Error("You are not assigned to this result sheet.");
     if (![ScoreSheetStatus.DRAFT, ScoreSheetStatus.RETURNED].includes(sheet.status)) throw new Error("This result sheet cannot be submitted in its current state.");
     if (sheet.assessments.length !== 3) throw new Error("A result sheet must contain exactly three assessment components.");
     for (const component of ASSESSMENT_COMPONENTS) {
