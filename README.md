@@ -43,10 +43,10 @@ Only reports in the `PUBLISHED` state are visible in the parent portal.
 Use Node.js 20 or later.
 
 1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-2. Install dependencies and generate the Prisma client:
+2. Install dependencies and generate the Prisma client (the committed lockfile needs regeneration before using `npm ci`):
 
 ```bash
-npm ci
+npm install
 npx prisma generate
 ```
 
