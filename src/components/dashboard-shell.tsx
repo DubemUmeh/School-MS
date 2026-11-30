@@ -6,7 +6,7 @@ import {BookOpen,GraduationCap,LayoutDashboard,Users,Layers3,ClipboardList,FileC
 const groups=[
  {label:"Workspace",items:[{label:"Overview",href:"/admin",icon:LayoutDashboard,roles:["ADMIN"]},{label:"My dashboard",href:"/teacher",icon:LayoutDashboard,roles:["TEACHER"]},{label:"Review centre",href:"/management",icon:FileCheck2,roles:["MANAGEMENT"]}]},
  {label:"Academic",items:[{label:"Students",href:"/students",icon:GraduationCap,roles:["ADMIN","TEACHER","MANAGEMENT"]},{label:"Classes",href:"/classes",icon:Layers3,roles:["ADMIN","TEACHER","MANAGEMENT"]},{label:"Subjects",href:"/subjects",icon:BookOpen,roles:["ADMIN","TEACHER","MANAGEMENT"]},{label:"Teachers",href:"/teachers",icon:Users,roles:["ADMIN","MANAGEMENT"]},{label:"Sessions & terms",href:"/sessions",icon:CalendarDays,roles:["ADMIN","MANAGEMENT"]}]},
- {label:"Results",items:[{label:"Score entry",href:"/scores",icon:ClipboardList,roles:["TEACHER","ADMIN"]},{label:"Approvals",href:"/approvals",icon:FileCheck2,roles:["MANAGEMENT","ADMIN"]},{label:"Report cards",href:"/results",icon:FileText,roles:["ADMIN","TEACHER","MANAGEMENT"]}]},
+ {label:"Results",items:[{label:"Score entry",href:"/scores",icon:ClipboardList,roles:["TEACHER","ADMIN"]},{label:"Approvals",href:"/approvals",icon:FileCheck2,roles:["MANAGEMENT","ADMIN","TEACHER"]},{label:"Report cards",href:"/results",icon:FileText,roles:["ADMIN","TEACHER","MANAGEMENT"]}]},
  {label:"Administration",items:[{label:"Settings",href:"/settings",icon:School,roles:["ADMIN"]}]}
 ];
 export function DashboardShell({children,user}:{children:React.ReactNode;user:{name:string;email:string;role:string}}){
