@@ -78,7 +78,7 @@ This branch replaces the previous multi-school schema and is **not backwards-com
 - Staff and parent portal sessions are signed JWTs in HTTP-only cookies.
 - Login attempts are rate-limited in the current application process. This in-memory limiter is a basic single-instance safeguard; deploy a shared Redis-backed limiter before running multiple serverless or application instances.
 - Administrative changes, score submissions, report generation, report decisions and publication are written to the audit log.
-- A returned report can only have its marks changed for the affected student(s). After corrections, an administrator regenerates the complete class report pack so all students in that class/term return to the management review queue.
+- A returned report can only have its marks changed for the affected student(s). After corrections, an administrator regenerates the complete class report pack; prior versions are marked `SUPERSEDED` and the refreshed class set returns to management review so class positions remain consistent.
 
 ## Verification
 
