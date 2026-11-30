@@ -1,4 +1,4 @@
-import {ApprovalAction,Prisma,ReportStatus,ScoreSheetStatus} from "@prisma/client";
+import {ApprovalAction,ReportStatus,ScoreSheetStatus} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 
 export async function submitResultSheet(sheetId:string,teacherUserId:string){
@@ -11,8 +11,11 @@ export async function submitResultSheet(sheetId:string,teacherUserId:string){
   const enrollments=await tx.enrollment.findMany({where:{classId:sheet.assignment.classSubject.schoolClass.id,sessionId:sheet.assignment.term.sessionId},select:{id:true}});
   if(!enrollments.length)throw new Error("No students are enrolled in this class for the selected session.");
   const scores=await tx.score.findMany({where:{resultSheetId:sheet.id},select:{assessmentId:true,enrollmentId:true,score:true,assessment:{select:{maxScore:true}}}});
+  const enrollmentIds=new Set(enrollments.map(e=>e.id));
   const expected=enrollments.length*sheet.assessments.length;
-  if(scores.length!==expected)throw new Error("Every enrolled student must have a score for every assessment.");
+  const scoreKeys=new Set(scores.map(s=>`${s.assessmentId}:${s.enrollmentId}`));
+  if(scores.length!==expected||scores.some(s=>!enrollmentIds.has(s.enrollmentId)))throw new Error("Every enrolled student must have a score for every assessment.");
+  for(const enrollment of enrollments)for(const assessment of sheet.assessments)if(!scoreKeys.has(`${assessment.id}:${enrollment.id}`))throw new Error("One or more student assessment scores are missing.");
   if(scores.some(s=>s.score.lt(0)||s.score.gt(s.assessment.maxScore)))throw new Error("One or more scores are outside the allowed range.");
   const updated=await tx.resultSheet.update({where:{id:sheet.id},data:{status:ScoreSheetStatus.SUBMITTED,submittedAt:new Date()}});
   await tx.auditLog.create({data:{userId:teacherUserId,action:"SUBMIT_RESULT_SHEET",entity:"ResultSheet",entityId:sheet.id,details:{scoreCount:scores.length}}});

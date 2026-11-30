@@ -30,7 +30,7 @@ npx prisma db push
 npm run dev
 ```
 
-Create the first ADMIN user using a one-time secure seed script. Do not expose public administrator registration.
+Create the first ADMIN user with the seed script. Set `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your environment, then run `npm run db:seed`. Do not expose public administrator registration.
 
 ## Result lifecycle
 
