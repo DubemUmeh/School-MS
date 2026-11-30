@@ -17,7 +17,8 @@ export function AdminForms({ section }: { section: string }) {
   const [classes, setClasses] = useState<Choice[]>([]);
   const [subjects, setSubjects] = useState<Choice[]>([]);
   const [sessions, setSessions] = useState<Choice[]>([]);
-  const [teachers, setTeachers] = useState<TeacherChoice[]>([]);\n  const [students, setStudents] = useState<StudentChoice[]>([]);
+  const [teachers, setTeachers] = useState<TeacherChoice[]>([]);
+  const [students, setStudents] = useState<StudentChoice[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -28,12 +29,13 @@ export function AdminForms({ section }: { section: string }) {
       fetch("/api/subjects").then((r) => r.ok ? r.json() : { subjects: [] }),
       fetch("/api/sessions").then((r) => r.ok ? r.json() : { sessions: [] }),
       fetch("/api/teachers").then((r) => r.ok ? r.json() : { teachers: [] }),
-    ]).then(([classData, subjectData, sessionData, teacherData]) => {
+      fetch("/api/students").then((r) => r.ok ? r.json() : { students: [] }),
+    ]).then(([classData, subjectData, sessionData, teacherData, studentData]) => {
       if (!active) return;
       setClasses(classData.classes ?? []);
       setSubjects(subjectData.subjects ?? []);
       setSessions(sessionData.sessions ?? []);
-      setTeachers(teacherData.teachers ?? []);\n      setStudents(studentData.students ?? []);
+      setTeachers(teacherData.teachers ?? []);
     }).catch(() => setMessage("Unable to load the academic options."));
     return () => { active = false; };
   }, []);
