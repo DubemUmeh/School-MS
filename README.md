@@ -1,109 +1,85 @@
-# 🚀 School Control: Revolutionize Your School Management 🏫
+# School Results Management
 
-A comprehensive school management application built with **Next.js**, **Prisma**, and **Tailwind CSS**, designed to connect admins, teachers, parents, and students. 
+A single-school student results management system built with Next.js 15, TypeScript, Prisma 6 and PostgreSQL.
 
-## ✨ Features
+## Roles and responsibilities
 
-- 👩‍🏫 **Admin Dashboard**: Manage staff, parents, and students with full editing capabilities.
-- 📅 **Personalized Schedule Calendars**: Students and teachers receive real-time schedule calendars based on the school timetable.
-- 📊 **Attendance Analytics**: Teachers can take attendance and access real-time analytics on attendance rates.
-- 👪 **Parent Portal**: Parents can conveniently view the schedules of all their children.
-- 📢 **School-Wide Communication**: Share important announcements and events school-wide to keep everyone in the loop.
-- 📱 **PWA Support**: Install the app on any device for quick and easy access.
-   
+- **Administrator:** configure academic sessions and terms, resumption dates, classes, subjects, students, teacher accounts, enrolments, school branding and subject-teacher assignments.
+- **Teacher:** enter each student's first test, second test and examination scores; save drafts; submit assigned subject sheets; add class-teacher comments; correct marks for returned reports.
+- **Management:** review each student's report independently, return it with a reason or approve it, add headteacher comments, and publish approved reports.
+- **Parent/student:** sign in using admission number and secret PIN and view published report cards.
 
-## 💻 Technologies Used
+## Fixed assessment and grading policy
 
-| Technology     | Description                                                              |
-| :------------- | :----------------------------------------------------------------------- |
-| Next.js        | React framework for building performant web applications                 |
-| TypeScript     | Superset of JavaScript for enhanced type safety                        |
-| Tailwind CSS   | Utility-first CSS framework for rapid UI development                   |
-| Prisma         | Modern database toolkit & ORM                                          |
-| JSON Web Tokens| For Authentication                                                       |
-| Nodemailer         | For email Services like sending confirmation mails                       |
-| Framer Motion  | Used for Animations and transistions                                      |
-| React Hook Form| Used for forms and handling them easily                     |
-| Zod         | For schema validation                                  |
-| Zustland  | For state management                                    |
+Each subject has three fixed components:
 
-## 🛠️ Installation
+| Component | Maximum |
+| --- | ---: |
+| 1st Test | 20 |
+| 2nd Test | 20 |
+| Examination | 60 |
+| **Total** | **100** |
 
-Follow these steps to set up the project locally:
+| Score | Grade | Remark |
+| --- | --- | --- |
+| 80–100 | A | Excellent |
+| 60–79 | B | Very Good |
+| 50–59 | C | Good |
+| 40–49 | D | Pass |
+| Below 40 | F | Fail |
 
-1.  **Clone the repository**:
-    ```bash
-    git clone https://github.com/U22099/School-Management-System.git
-    ```
+The system calculates subject totals, overall average and competition rank within the student's class for the selected term. Equal averages receive the same position and the next position is skipped.
 
-2.  **Navigate to the project directory**:
-    ```bash
-    cd School-Management-System
-    ```
+## Report card
 
-3.  **Install dependencies**:
-    ```bash
-    npm install
-    ```
+The parent portal report is a formal, single-table report with subject, first test, second test, examination, total, grade and remark columns. It includes student identity, session, term, class, configured term resumption date, total marks, average, class position, class-teacher and headteacher comments, school name/logo and signature spaces.
 
-4.  **Set up your .env file**:
-    -   Create a `.env` file in the root directory.
-    -   Add the following environment variables:
-    ```
-    DATABASE_URL=your_database_url
-    JWT_SECRET=your_jwt_secret
-    NEXT_PUBLIC_BASE_URL=http://localhost:3000 # or your production URL
-    EMAIL=your_email
-    EMAIL_PASSWORD=your_email_password
-    ```
+The report is responsive on screen. Use **Print / Save as PDF** in the parent portal to print or save it as an A4 landscape PDF from the browser. This branch does not currently generate and store PDF files on the server.
 
-5.  **Run Prisma migrations**:
-    ```bash
-    npx prisma migrate dev
-    ```
+Only reports in the `PUBLISHED` state are visible in the parent portal.
 
-6.  **Start the development server**:
-    ```bash
-    npm run dev
-    ```
+## Local setup
 
-## 🚀 Usage
+Use Node.js 20 or later.
 
-1.  **Access the application**:
-    -   Open your browser and navigate to `http://localhost:3000`.
+1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+2. Install dependencies and generate the Prisma client (the committed lockfile needs regeneration before using `npm ci`):
 
-2.  **Register a new school**:
-    -   Click on "Create new school" to register your school.
-    
-3.  **Login**:
-    -   Log in with the credentials you provided during registration.
-    
-4.  **Explore the dashboard**:
-    -   Admins can manage school data.
-    -   Teachers can take attendance and view schedules.
-    -   Parents can view their children's schedules.
-    -   Students can view their schedules and announcements.
+```bash
+npm install
+npx prisma generate
+```
 
-## 🤝 Contributing
+3. For a **new, empty development database only**, create the schema:
 
-Contributions are welcome! Please follow these guidelines:
+```bash
+npx prisma db push
+```
 
--   🌟 Fork the repository.
--   🌿 Create a new branch for your feature or bug fix.
--   ✅ Commit your changes with clear, concise messages.
--   🚀 Push your branch to GitHub.
--   🎁 Submit a pull request.
+4. Create the first administrator:
 
-## 🙌 Credits/Acknowledgments
+```bash
+npm run db:seed
+```
 
-This project utilizes a starter UI pack from a YouTube tutorial by [Lama Dev](https://youtu.be/myYIGLFxZas). The initial UI structure was based on the starter repository available here: [Next.js Dashboard UI Starter](https://github.com/safak/next-dashboard-ui/tree/starter). We extend our sincere gratitude for providing a solid foundation to build upon.
+5. Start the app:
 
-## 📄 License
+```bash
+npm run dev
+```
 
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
+## Important database warning
 
-## 🧑‍Author
+This branch replaces the previous multi-school schema and is **not backwards-compatible** with an existing database from the old application. Do not run `prisma db push` against an existing or production database. Back up and export the old data, map it to the single-school schema, test the migration on a separate database, and only then plan the production cutover. A production deployment should use reviewed Prisma migrations (`prisma migrate deploy`) rather than an unreviewed schema push.
 
-- **Daniel(U22099)** - [X](https://x.com/dan_22099) - [GitHub](https://github.com/U22099)
+## Security and operational notes
 
-[![Readme was generated by Dokugen](https://img.shields.io/badge/Readme%20was%20generated%20by-Dokugen-brightgreen)](https://www.npmjs.com/package/dokugen)
+- Staff passwords and parent PINs are stored as bcrypt hashes. The initial/reset six-digit parent PIN is displayed once to the administrator and must be delivered to the parent through a secure channel.
+- Staff and parent portal sessions are signed JWTs in HTTP-only cookies.
+- Login attempts are rate-limited in the current application process. This in-memory limiter is a basic single-instance safeguard; deploy a shared Redis-backed limiter before running multiple serverless or application instances.
+- Administrative changes, score submissions, report generation, report decisions and publication are written to the audit log.
+- A returned report can only have its marks changed for the affected student(s). After corrections, an administrator regenerates the complete class report pack; prior versions are marked `SUPERSEDED` and the refreshed class set returns to management review so class positions remain consistent.
+
+## Verification
+
+The repository includes type-check, lint and build scripts. The CI workflow runs Prisma validation/client generation, TypeScript checking, linting and the Next.js production build on pushes and pull requests.

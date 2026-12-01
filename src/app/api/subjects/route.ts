@@ -1,118 +1,30 @@
-import { prisma } from "@/lib/prisma";
-import { withAuthRoute } from "@/lib/routeauth";
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
-export const GET = withAuthRoute(async (req: Request, user) => {
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const subjects = await prisma.subject.findMany({ orderBy: { name: "asc" }, include: { classes: { include: { schoolClass: true } } } });
+  return NextResponse.json({ subjects });
+}
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: user ? 403 : 401 });
   try {
-    const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "10", 10);
-    const search = searchParams.get("search") || "";
-    const order = searchParams.get("sort") as "asc" | "desc" || "asc";
-    const skip = (page - 1) * limit;
-
-    const subjects = await prisma.subject.findMany({
-      where: {
-        schoolId: user.schoolId,
-        ...(search && {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { teachers: { has: search } },
-          ],
-        }),
-      },
-      skip,
-      take: limit,
-      orderBy: { name: order },
+    const body = await request.json();
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+    if (!name || !code) return NextResponse.json({ error: "Subject name and code are required." }, { status: 400 });
+    const classIds: string[] = Array.isArray(body.classIds) ? body.classIds.filter((id: unknown): id is string => typeof id === "string") : [];
+    const subject = await prisma.subject.create({
+      data: { name, code, classes: { create: [...new Set(classIds)].map((classId) => ({ schoolClass: { connect: { id: classId } } })) } },
+      include: { classes: { include: { schoolClass: true } } },
     });
-
-    const total = await prisma.subject.count({
-      where: {
-        schoolId: user.schoolId,
-        ...(search && {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { teachers: { has: search } },
-          ],
-        }),
-      },
-    });
-
-    return NextResponse.json(
-      {
-        subjects,
-        total,
-        page,
-        totalPages: Math.ceil(total / limit),
-      },
-      { status: 200 }
-    );
+    await prisma.auditLog.create({ data: { userId: user.id, action: "CREATE_SUBJECT", entity: "Subject", entityId: subject.id } });
+    return NextResponse.json({ success: true, subject }, { status: 201 });
   } catch (error) {
-    console.error("Error fetching subjects:", error);
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to create subject." }, { status: 400 });
   }
-});
-
-export const POST = withAuthRoute(async (req: Request, user) => {
-  try {
-    const { data, type, id } = await req.json();
-
-    if (!data) {
-      return NextResponse.json({ error: "Data are required" }, { status: 400 });
-    }
-
-    type === "create"
-      ? await prisma.subject.create({
-          data: {
-            ...data,
-            schoolId: user.schoolId,
-          },
-        })
-      : await prisma.subject.update({
-          where: { id },
-          data: {
-            ...data,
-            schoolId: user.schoolId,
-          },
-        });
-
-    return NextResponse.json(
-      { message: `Subject ${type}d successfully` },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("Error updating/creating subject:", error);
-    return NextResponse.json(
-      { error: "Failed to update/create subject" },
-      { status: 500 }
-    );
-  }
-});
-
-export const DELETE = withAuthRoute(async (req: Request, user) => {
-  try {
-    const { id } = await req.json();
-
-    if (!id) {
-      return NextResponse.json({ error: "ID is required" }, { status: 400 });
-    }
-
-    await prisma.subject.delete({
-      where: { id },
-    });
-
-    return NextResponse.json(
-      { message: "Subject deleted successfully" },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("Error deleting subject:", error);
-    return NextResponse.json(
-      { error: "Failed to delete subject" },
-      { status: 500 }
-    );
-  }
-});
+}

@@ -1,226 +1,52 @@
-import { prisma } from "@/lib/prisma";
-import { withAuthRoute } from "@/lib/routeauth";
-import { Gender } from "@prisma/client";
-
 import { NextResponse } from "next/server";
-import { v4 } from "uuid";
+import bcrypt from "bcrypt";
+import { randomInt } from "node:crypto";
+import { Gender } from "@prisma/client";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
-export const GET = withAuthRoute(async (req: Request, user) => {
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const students = await prisma.student.findMany({
+    where: { isActive: true },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    include: { enrollments: { where: { session: { isActive: true } }, include: { schoolClass: true, session: true } } },
+  });
+  return NextResponse.json({ students });
+}
+
+export async function POST(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") return NextResponse.json({ error: "Administrator access required." }, { status: user ? 403 : 401 });
   try {
-    const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "10", 10);
-    const search = searchParams.get("search") || "";
-    const order = (searchParams.get("sort") as "asc" | "desc") || "asc";
-    const skip = (page - 1) * limit;
-
-    const students = await prisma.student.findMany({
-      where: {
-        schoolId: user.schoolId,
-        ...(search && {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { email: { contains: search, mode: "insensitive" } },
-            { address: { contains: search, mode: "insensitive" } },
-            { class: { contains: search, mode: "insensitive" } },
-            { parentName: { contains: search, mode: "insensitive" } },
-            { birthdate: { contains: search, mode: "insensitive" } },
-            { gender: { equals: search.toUpperCase() as Gender } },
-            { DOA: { contains: search, mode: "insensitive" } },
-            { parentNo: { contains: search, mode: "insensitive" } },
-            { admissionNo: { contains: search, mode: "insensitive" } },
-          ],
-        }),
-      },
-      skip,
-      take: limit,
-      orderBy: { name: order },
+    const body = await request.json();
+    const admissionNo = typeof body.admissionNo === "string" ? body.admissionNo.trim() : "";
+    const firstName = typeof body.firstName === "string" ? body.firstName.trim() : "";
+    const lastName = typeof body.lastName === "string" ? body.lastName.trim() : "";
+    if (!admissionNo || !firstName || !lastName) return NextResponse.json({ error: "Admission number, first name and surname are required." }, { status: 400 });
+    if (Boolean(body.classId) !== Boolean(body.sessionId)) return NextResponse.json({ error: "Select both a class and an academic session, or leave both blank." }, { status: 400 });
+    const pin = String(randomInt(100000, 1000000));
+    const pinHash = await bcrypt.hash(pin, 12);
+    const student = await prisma.$transaction(async (tx) => {
+      const created = await tx.student.create({
+        data: {
+          admissionNo,
+          firstName,
+          middleName: typeof body.middleName === "string" && body.middleName.trim() ? body.middleName.trim() : null,
+          lastName,
+          gender: Object.values(Gender).includes(body.gender) ? body.gender : null,
+          dateOfBirth: body.dateOfBirth ? new Date(body.dateOfBirth) : null,
+        },
+      });
+      await tx.studentAccess.create({ data: { studentId: created.id, pinHash } });
+      if (body.classId && body.sessionId) await tx.enrollment.create({ data: { studentId: created.id, classId: body.classId, sessionId: body.sessionId } });
+      await tx.auditLog.create({ data: { userId: user.id, action: "CREATE_STUDENT", entity: "Student", entityId: created.id } });
+      return created;
     });
-
-    const total = await prisma.student.count({
-      where: {
-        schoolId: user.schoolId,
-        ...(search && {
-          OR: [
-            { name: { contains: search, mode: "insensitive" } },
-            { email: { contains: search, mode: "insensitive" } },
-            { address: { contains: search, mode: "insensitive" } },
-            { class: { contains: search, mode: "insensitive" } },
-            { parentName: { contains: search, mode: "insensitive" } },
-            { birthdate: { contains: search, mode: "insensitive" } },
-            { gender: { equals: search.toUpperCase() as Gender } },
-            { DOA: { contains: search, mode: "insensitive" } },
-            { parentNo: { contains: search, mode: "insensitive" } },
-            { admissionNo: { contains: search, mode: "insensitive" } },
-          ],
-        }),
-      },
-    });
-
-    return NextResponse.json(
-      {
-        students,
-        total,
-        page,
-        totalPages: Math.ceil(total / limit),
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({ success: true, student, temporaryPin: pin }, { status: 201 });
   } catch (error) {
-    console.error("Error fetching students:", error);
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 }
-    );
+    const message = error instanceof Error ? error.message : "Unable to create student.";
+    return NextResponse.json({ error: message.includes("Unique constraint") ? "Admission number already exists." : message }, { status: 400 });
   }
-});
-
-export const POST = withAuthRoute(async (req: Request, user) => {
-  try {
-    const {
-      totalData: { parentEmail, ...data },
-      type,
-      id,
-    } = await req.json();
-
-    if (!data) {
-      return NextResponse.json({ error: "Data are required" }, { status: 400 });
-    }
-
-    let parentId = v4();
-
-    const newId = v4();
-
-    type === "create" ? await prisma.user.create({
-      data: {
-        id: newId,
-        name: data.name,
-        email: data.email,
-        schoolId: user.schoolId,
-        role: "STUDENT",
-      },
-    }) : await prisma.user.update({
-      where: { id },
-      data: {
-        name: data.name,
-        email: data.email,
-        schoolId: user.schoolId,
-        role: "STUDENT",
-      },
-    });
-
-    const existingParent =
-      type === "create"
-        ? await prisma.parent.findUnique({
-            where: {
-              email: parentEmail,
-            },
-          })
-        : null;
-
-    if (existingParent) {
-      parentId = existingParent.id;
-    } else {
-      type === "create" &&
-        (await prisma.parent.create({
-          data: {
-            id: parentId,
-            name: data.parentName,
-            email: parentEmail,
-            address: data.address,
-            phoneNo: data.parentNo,
-            schoolId: user.schoolId,
-          },
-        }));
-    }
-
-    type === "create"
-      ? await prisma.student.create({
-          data: {
-            id: newId,
-            ...data,
-            parentId,
-            schoolId: user.schoolId,
-          },
-        })
-      : await prisma.student.update({
-          where: { id },
-          data: {
-            ...data,
-            schoolId: user.schoolId,
-          },
-        });
-
-    return NextResponse.json(
-      { message: `Student ${type}d successfully` },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("Error updating/creating student:", error);
-    return NextResponse.json(
-      { error: "Failed to update/create student" },
-      { status: 500 }
-    );
-  }
-});
-
-export const PATCH = withAuthRoute(async (req: Request, user) => {
-  try {
-    const { id, data } = await req.json();
-
-    if (!id || !data) {
-      return NextResponse.json(
-        { error: "Id and data are required" },
-        { status: 400 }
-      );
-    }
-
-    const staff = await prisma.staff.update({
-      where: { id },
-      data: {
-        ...data,
-        schoolId: user.schoolId,
-      },
-    });
-
-    return NextResponse.json(staff, { status: 200 });
-  } catch (error) {
-    console.error("Error updating staff:", error);
-    return NextResponse.json(
-      { error: "Failed to update staff" },
-      { status: 500 }
-    );
-  }
-});
-
-export const DELETE = withAuthRoute(async (req: Request, user) => {
-  try {
-    const { id } = await req.json();
-    if (!id) {
-      return NextResponse.json({ message: "Id not provided" }, { status: 404 });
-    }
-
-    await prisma.student.delete({
-      where: {
-        id,
-      },
-    });
-
-    await prisma.user.delete({
-      where: {
-        id,
-      },
-    });
-
-    return NextResponse.json(
-      { message: "Delete successfull" },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("Error fetching students:", error);
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 }
-    );
-  }
-});
+}
